@@ -1,0 +1,6 @@
+{
+  "name": "SKYWAVE",
+  "description": "Standalone radiative skyglow, lunar and terrain occlusion, and 72-hour astronomical observing planner for Southern California.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
