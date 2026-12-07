@@ -3,19 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SKYWAVE — Radiative Skyglow &amp; Observing Planner</title>
+    <title>Skywave - Light Pollution Map</title>
     <meta
       name="description"
-      content="Standalone radiative skyglow, lunar and terrain occlusion, and 72-hour astronomical observing planner for the Continental United States."
+      content="Dynamic Light Pollution map for the Continental United States."
     />
-    <meta property="og:title" content="SKYWAVE — Radiative Skyglow &amp; Observing Planner" />
-    <meta
-      property="og:description"
-      content="Standalone radiative skyglow, lunar and terrain occlusion, and 72-hour astronomical observing planner for the Continental United States."
-    />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -1519,7 +1511,6 @@
         color: var(--text-secondary);
       }
 
-      /* About & Radiative Methodology Modal */
       .modal-backdrop {
         position: fixed;
         inset: 0;
@@ -2397,7 +2388,8 @@
               Standard light-pollution maps are static yearly averages, which means they miss the weather that actually makes or breaks an observing night. On a humid evening when haze pushes inland, moisture swells airborne particles and scatters city glow far farther than usual. When dry winds clear out the air, or after midnight when commercial lighting dims down, the sky can drop by half a Bortle class in a couple of hours.
             </p>
             <p>
-              SKYWAVE runs a dynamic 2.5° × 2.5° high-resolution atmospheric simulation anywhere across the Continental United States directly in your browser using live satellite radiance, terrain elevation, and hourly local-timezone forecasts—no backend servers required.
+              Skywave runs a dynamic 2.5° × 2.5° high-resolution atmospheric simulation anywhere across the Continental United States directly in your browser using live satellite radiance, terrain elevation, and hourly local-timezone forecasts.
+              Look at the original Cloudy Nights post: <a href="https://www.cloudynights.com/forums/topic/1017042-introducing-skywave-a-dynamic-light-pollution-map/" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline">Introducing Skywave: A Dynamic Light Pollution Map</a>
             </p>
             <h3>Keyboard Shortcuts</h3>
             <div class="kbd-grid">
@@ -2449,10 +2441,10 @@
           <div class="modal-section" id="modal-diagnostics">
             <h3>Diagnostics</h3>
             <p>
-              Run quick sanity checks on the currently loaded US regional forecast grid to verify satellite radiance loading, urban-to-rural brightness gradients, local midnight curfew dimming, lunar skyglow, and wind advection.
+              Run diagnostic checks on the currently loaded US regional forecast grid to verify satellite radiance loading, urban-to-rural brightness gradients, local midnight curfew dimming, lunar skyglow, and wind advection.
             </p>
             <button class="btn btn-primary" id="btnRunDiagnostics" style="margin-bottom: 12px">
-              Run Sanity Checks
+              Run Diagnostic Checks
             </button>
             <div id="selfTestBody" style="font-size: 12px">
               Click above to check the active 72-hour regional forecast arrays.
@@ -2465,10 +2457,7 @@
     <script>
       (() => {
         "use strict";
-
-        // =====================================================================
-        // 1. CONTINENTAL US DOMAIN & SLIDING 2.5° × 2.5° GRID SPECIFICATION
-        // =====================================================================
+        
         const CONUS_BOUNDS = {
           latMin: 24.0,
           latMax: 50.0,
@@ -2546,9 +2535,6 @@
           state.regionCenter = { lat: cLat, lon: cLon };
         }
 
-        // =====================================================================
-        // 2. APPLICATION STATE
-        // =====================================================================
         const state = {
           map: null,
           overlay: null,
@@ -2589,7 +2575,6 @@
           feedHits: { viirs: "live", dem: "live", met: "live" },
           dataSourceNote: "",
 
-          // Static Physical Fields (length N_CELLS)
           I0: null,
           viirsRgb: null, // Uint8ClampedArray(N_CELLS * 3)
           Z: null,
@@ -2597,7 +2582,6 @@
           horizons: null, // Float32Array(N_CELLS * 16)
           hillshade: null, // Float32Array(RASTER_W * RASTER_H)
 
-          // Meteorological 72-hour arrays (N_HOURS x N_CELLS)
           timesIso: [],
           timesUtcMs: [],
           rh: null,
@@ -2613,8 +2597,7 @@
           dew2m: null,
           aod: null,
 
-          // Simulated Radiative Fields (N_HOURS x N_CELLS)
-          M_wave: null, // Advected hygroscopic aerosol wave
+          M_wave: null,
           B_art: null,
           B_moon: null,
           sqmArt: null,
@@ -2626,15 +2609,12 @@
           ephem: [], // length N_HOURS
           curfew: new Float32Array(N_HOURS),
 
-          // On-demand layer frame data URLs & reusable 360x360 offscreen raster canvas
           frameCache: new Map(),
           contourLabelCache: new Map(),
           rasterCanvas: document.createElement("canvas"),
           rasterImageData: null,
         };
         applyRegionBounds(33.35, -116.86);
-
-        // Single reusable 360 × 360 offscreen canvas with precomputed Catmull-Rom bicubic kernels
         const RASTER_W = 360;
         const RASTER_H = 360;
         state.rasterCanvas.width = RASTER_W;
@@ -2735,9 +2715,6 @@
           state.hillshade = out;
         }
 
-        // =====================================================================
-        // 3. COORDINATE CONVERSION HELPERS
-        // =====================================================================
         function clamp(v, lo, hi) {
           return v < lo ? lo : v > hi ? hi : v;
         }
@@ -2775,9 +2752,6 @@
           return ((Math.atan2(y, x) * RAD2DEG) + 360) % 360;
         }
 
-        // =====================================================================
-        // 4. INDEXEDDB PERSISTENCE CACHE
-        // =====================================================================
         const DB_NAME = "skywave_cache_v1";
         const STORE_NAME = "datasets";
 
@@ -2836,9 +2810,6 @@
           } catch {}
         }
 
-        // =====================================================================
-        // 5. PROGRESS UI HELPERS
-        // =====================================================================
         function setStatus(msg, pct) {
           const strip = document.getElementById("statusStrip");
           const txt = document.getElementById("statusText");
@@ -2854,9 +2825,6 @@
           }
         }
 
-        // =====================================================================
-        // 6. TILE FETCHING: NASA GIBS VIIRS BLACK MARBLE (z=8) & AWS DEM (z=9)
-        // =====================================================================
         function latLonToWorldPixel(lat, lon, z) {
           const scale = 256 * (1 << z);
           const wx = ((lon + 180) / 360) * scale;
@@ -2925,7 +2893,7 @@
           }
           state.feedHits.viirs = "live";
 
-          setStatus(`Fetching NASA VIIRS Black Marble (${rKey})...`, 12);
+          setStatus(`Fetching light pollution data...', 12);
           const mosaic = await fetchTileMosaic(8, async (z, tx, ty) => {
             const primary = `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/${z}/${ty}/${tx}.png`;
             try {
@@ -2946,8 +2914,7 @@
               const { wx, wy } = latLonToWorldPixel(lat, lon, mosaic.z);
               const px = clamp(Math.round(wx - mosaic.originPxX), 0, mosaic.width - 1);
               const py = clamp(Math.round(wy - mosaic.originPxY), 0, mosaic.height - 1);
-
-              // Sample 3x3 neighborhood average around exact pixel for anti-aliased VIIRS fidelity
+              
               let rSum = 0, gSum = 0, bSum = 0, cnt = 0;
               for (let oy = -1; oy <= 1; oy++) {
                 const sy = clamp(py + oy, 0, mosaic.height - 1);
@@ -3005,7 +2972,7 @@
           }
           state.feedHits.dem = "live";
 
-          setStatus(`Fetching AWS Terrarium terrain tiles (${rKey})...`, 28);
+          setStatus(`Fetching terrain data...`, 28);
           const mosaic = await fetchTileMosaic(9, (z, tx, ty) => {
             const url = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${tx}/${ty}.png`;
             return loadImageCors(url);
@@ -3100,9 +3067,6 @@
           return { Z, Sterr, horizons };
         }
 
-        // =====================================================================
-        // 7. OPEN-METEO 6x5 METEOROLOGICAL & AIR QUALITY BATCH FETCH (TIMEZONE=AUTO)
-        // =====================================================================
         async function loadOpenMeteoMesh(rKey) {
           const cacheKey = `open_meteo_72h_v3_${rKey}`;
           const cached = await cacheGet(cacheKey);
@@ -3119,7 +3083,7 @@
           }
           state.feedHits.met = "live";
 
-          setStatus(`Fetching Open-Meteo 6×5 weather & CAMS aerosol mesh (${rKey})...`, 56);
+          setStatus(`Fetching OpenMeteo weather data...`, 56);
           const lats = [];
           const lons = [];
           for (let j = 0; j < MET_LATS.length; j++) {
@@ -3230,7 +3194,7 @@
           }
 
           for (let h = 0; h < N_HOURS; h++) {
-            // Precompute wind u,v at 30 mesh nodes for vector bilinear interpolation
+
             const u10m = new Float32Array(30);
             const v10m = new Float32Array(30);
             const u80m = new Float32Array(30);
@@ -3294,9 +3258,6 @@
           state.aod = aod;
         }
 
-        // =====================================================================
-        // 8. SOLAR & LUNAR EPHEMERIS + PLANETARY / DSO ASTROMETRY
-        // =====================================================================
         function toJulianDate(utcMs) {
           return utcMs / 86400000.0 + 2440587.5;
         }
@@ -3375,10 +3336,8 @@
               Math.sin(betaMR) * Math.cos(eps) + Math.cos(betaMR) * Math.sin(eps) * Math.sin(lamMR)
             ) * RAD2DEG;
           const moonTopo = raDecToAltAz(raMoon, decMoon, latDeg, lonDeg, jd);
-          // Topocentric lunar parallax correction (~0.95 deg * cos(alt))
           const moonAlt = moonTopo.alt - 0.95 * Math.cos(moonTopo.alt * DEG2RAD);
 
-          // Lunar phase angle & illumination fraction
           const cosPsi = clamp(
             Math.cos(betaMR) * Math.cos((lamMoon - lamSun) * DEG2RAD),
             -1,
@@ -3430,7 +3389,6 @@
           const yh = r * (Math.sin(N) * Math.cos(v + w) + Math.cos(N) * Math.sin(v + w) * Math.cos(i));
           const zh = r * (Math.sin(v + w) * Math.sin(i));
 
-          // Earth heliocentric coords
           const Ms = ((356.047 + 0.9856002585 * d) % 360) * DEG2RAD;
           const ws = 282.9404 * DEG2RAD;
           const es = 0.016709;
@@ -3455,9 +3413,6 @@
           return { ra, dec };
         }
 
-        // =====================================================================
-        // 9. RADIX-2 2D FFT FOR EXACT 32 KM GARSTANG SPATIAL CONVOLUTION
-        // =====================================================================
         function fft1d(re, im, n, inverse) {
           // Bit-reversal permutation
           for (let i = 1, j = 0; i < n; i++) {
@@ -3531,11 +3486,8 @@
           }
         }
 
-        // =====================================================================
-        // 10. 72-HOUR SEMI-LAGRANGIAN ADVECTION & RADIATIVE TRANSFER ENGINE
-        // =====================================================================
         async function runPhysicsSimulation() {
-          setStatus("Advecting 72-hour hygroscopic aerosol & Garstang skyglow...", 75);
+          setStatus("Running physics simulations...", 75);
           await new Promise((r) => setTimeout(r, 15));
 
           const totalSize = N_HOURS * N_CELLS;
@@ -3550,7 +3502,6 @@
           const seeing = new Float32Array(totalSize);
           state.ephem = new Array(N_HOURS);
 
-          // Step A: Hygroscopic Mie Growth + 2D Semi-Lagrangian Advection + Orographic Blocking
           const tauHygro = new Float32Array(N_CELLS);
           const mAdv = new Float32Array(N_CELLS);
           const dt = 3600.0;
@@ -5837,7 +5788,6 @@
               "Marker cleared. Choose a search radius to scan again.";
           });
 
-          // About & Radiative Methodology Modal
           const aboutModal = document.getElementById("aboutModal");
           function openAboutModal(tabName = "overview") {
             aboutModal.classList.add("open");
@@ -5862,7 +5812,6 @@
           });
           document.getElementById("btnRunDiagnostics").addEventListener("click", runPhysicsSelfTest);
 
-          // Refresh Cache (Settings button & subtle bottom-right icon)
           async function handleRefreshForecast() {
             await cacheClear();
             state.frameCache.clear();
@@ -6102,7 +6051,6 @@
             });
           });
 
-          // Astro2001 Ephemeris Track Dragging (Mouse + iOS/Android Touch), Hover Tooltip, 1d Steps, Reset & Play/Pause
           const trackWrap = document.getElementById("ephemTrackWrap");
           const hoverTip = document.getElementById("scrubberHoverTip");
           let isDraggingTrack = false;
@@ -6159,7 +6107,6 @@
               if (!isDraggingTrack && !isTouchScrubbing && hoverTip) hoverTip.style.display = "none";
             });
 
-            // Dedicated iOS/Android touchstart & touchmove scrubbing (zero page scroll bleed)
             trackWrap.addEventListener(
               "touchstart",
               (e) => {
@@ -6298,9 +6245,6 @@
           });
         }
 
-        // =====================================================================
-        // 19. SLIDING REGIONAL BOOTSTRAP PIPELINE
-        // =====================================================================
         async function loadRegionForPoint(centerLat, centerLon) {
           const seq = ++state.loadSeq;
           try {
@@ -6339,13 +6283,13 @@
 
             const metPayload = await loadOpenMeteoMesh(rKey);
             if (seq !== state.loadSeq) return;
-            setStatus(`Interpolating 6×5 atmospheric mesh to 140×140 grid (${rKey})...`, 66);
+            setStatus(`Aligning weather and map data...`, 66);
             interpolateMeteorologyToGrid(metPayload);
 
             await runPhysicsSimulation();
             if (seq !== state.loadSeq) return;
 
-            setStatus("Rendering initial skyglow frame...", 90);
+            setStatus("Rendering map...", 90);
             await new Promise((r) => setTimeout(r, 15));
             if (seq !== state.loadSeq) return;
 
@@ -6403,15 +6347,14 @@
               }, 1000);
             }
 
-            setStatus(`Radiative 72h simulation ready (${rKey} · ${state.tzAbbr})`, 100);
+            setStatus(`Map ready.`, 100);
           } catch (err) {
             if (seq !== state.loadSeq) return;
             console.error(err);
             setStatus(`Live data feed error: ${err.message}. Check connection or retry Refresh.`, 95);
           }
         }
-
-        // Boot: render Esri basemap & labels instantaneously, then kick off async regional pipeline
+        
         initMap();
         wireEvents();
         requestAnimationFrame(() => setTimeout(() => loadRegionForPoint(state.regionCenter.lat, state.regionCenter.lon), 20));
